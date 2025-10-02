@@ -367,7 +367,7 @@ static void prvAzureDemoTask( void * pvParameters )
     #endif /* democonfigENABLE_DPS_SAMPLE */
 
     xNetworkContext.pParams = &xTlsTransportParams;
-
+    #define led_pin GPIO_NUM_14
     for( ; ; )
     {
         if( xAzureSample_IsConnectedToInternet() )
@@ -378,6 +378,8 @@ static void prvAzureDemoTask( void * pvParameters )
              * value is reached. The function returns a failure status if the TCP
              * connection cannot be established to the IoT Hub after the configured
              * number of attempts. */
+
+
             ulStatus = prvConnectToServerWithBackoffRetries( ( const char * ) pucIotHubHostname,
                                                              democonfigIOTHUB_PORT,
                                                              &xNetworkCredentials, &xNetworkContext );

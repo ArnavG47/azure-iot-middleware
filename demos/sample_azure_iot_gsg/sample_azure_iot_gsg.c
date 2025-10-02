@@ -106,7 +106,7 @@
 /*-----------------------------------------------------------*/
 
 #define sampleazureiotgsgTELEMETRY_INTERVAL_PROPERTY             ( "telemetryInterval" )
-#define sampleazureiotgsgLED_STATE_PROPERTY                      ( "ledState" )
+#define sampleazureiotgsgLED_STATE_PROPERTY                      ( "ledStateArnav" )
 #define sampleazureiotgsgSET_LED_STATE_COMMAND                   ( "setLedState" )
 
 #define sampleazureiotgsgDEVICE_INFORMATION_NAME                 ( "deviceInformation" )

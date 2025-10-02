@@ -20,6 +20,8 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "nvs_flash.h"
+#include "driver/gpio.h"
+#include "gpio_vars.h"
 /*-----------------------------------------------------------*/
 
 #define NR_OF_IP_ADDRESSES_TO_WAIT_FOR     1
@@ -52,14 +54,18 @@
     #define SAMPLE_IOT_WIFI_SCAN_AUTH_MODE_THRESHOLD    WIFI_AUTH_WPA3_PSK
 #elif CONFIG_SAMPLE_IOT_WIFI_AUTH_WPA2_WPA3_PSK
     #define SAMPLE_IOT_WIFI_SCAN_AUTH_MODE_THRESHOLD    WIFI_AUTH_WPA2_WPA3_PSK
-#elif CONFIG_SAMPLE_IOT_WIFI_AUTH_WAPI_PSK
+    #elif CONFIG_SAMPLE_IOT_WIFI_AUTH_WAPI_PSK
     #define SAMPLE_IOT_WIFI_SCAN_AUTH_MODE_THRESHOLD    WIFI_AUTH_WAPI_PSK
-#endif /* if CONFIG_SAMPLE_IOT_WIFI_AUTH_OPEN */
-
-#define SNTP_SERVER_FQDN                                "pool.ntp.org"
-/*-----------------------------------------------------------*/
-
-static const char * TAG = "sample_azureiot";
+    #endif /* if CONFIG_SAMPLE_IOT_WIFI_AUTH_OPEN */
+    
+    #define SNTP_SERVER_FQDN                                "pool.ntp.org"
+    /*-----------------------------------------------------------*/
+    
+    static const char * TAG = "sample_azureiot";
+    static const char* USER_TAG = "gpio";
+    void button_detect_task();
+    void led_task_setup();
+    //volatile uint32_t g_button_count = 0;
 
 static bool g_timeInitialized = false;
 
@@ -302,19 +308,44 @@ static void initialize_time()
 }
 /*-----------------------------------------------------------*/
 
+
+#define led_pin GPIO_NUM_5
+#define button_pin GPIO_NUM_21
 void app_main( void )
 {
+
     ESP_ERROR_CHECK( nvs_flash_init() );
     ESP_ERROR_CHECK( esp_netif_init() );
     ESP_ERROR_CHECK( esp_event_loop_create_default() );
     /*Allow other core to finish initialization */
     vTaskDelay( pdMS_TO_TICKS( 100 ) );
 
+
+   // ESP_LOGW(USER_TAG, "about to start flashing cycle");
+
+    uint32_t button_click_count = 0;
+
+    if(gpio_get_level(button_pin) == 0){
+
+    }
+    /*for (uint16_t i = 0; i < 10; i++)
+    {
+        ESP_LOGW(USER_TAG, "Light on");
+        gpio_set_level(led_pin, 1);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        ESP_LOGW(USER_TAG, "Light off");
+        gpio_set_level(led_pin, 0);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }    
+*/
+    
+
     ( void ) example_connect();
 
     initialize_time();
 
     vStartDemoTask();
+    led_task_setup();
 }
 /*-----------------------------------------------------------*/
 
@@ -330,3 +361,41 @@ uint64_t ullGetUnixTime( void )
     return now;
 }
 /*-----------------------------------------------------------*/
+TaskHandle_t ledHandle;
+static const uint8_t ledParametersToPass;
+void led_task_setup(){
+    ESP_LOGI(USER_TAG, "setting up leds");
+
+    ESP_ERROR_CHECK(gpio_set_direction(led_pin, GPIO_MODE_OUTPUT));
+    gpio_set_direction(button_pin, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(button_pin, GPIO_PULLUP_ONLY);
+
+    xTaskCreate(button_detect_task, "button setup", 2048, 
+    &ledParametersToPass, 1, &ledHandle);
+
+    if(ledHandle == NULL){
+        ESP_LOGI(USER_TAG, "failed to setup ledTask");
+        vTaskDelete(ledHandle);
+    }
+}
+
+void button_detect_task(){
+    while(true){
+        if (gpio_get_level(button_pin) == 0){
+            
+            gpio_set_level(led_pin, 1);
+            vTaskDelay(pdMS_TO_TICKS(10));
+            while (gpio_get_level(button_pin) == 0)
+            {}
+            ESP_LOGI(USER_TAG, "button clicked");
+            g_button_count++;
+        } 
+        else{
+        gpio_set_level(led_pin, 0);
+       // ESP_LOGI(TAG_LED_TASK, "button not clicked");
+        vTaskDelay(pdMS_TO_TICKS(10));
+        }
+    }  
+
+
+}

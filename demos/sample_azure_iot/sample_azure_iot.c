@@ -8,6 +8,9 @@
 /* Kernel includes. */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "esp_mac.h"
+#include "gpio_vars.h"
+volatile uint32_t g_button_count = 0;
 
 /* Demo Specific configs. */
 #include "demo_config.h"
@@ -78,7 +81,7 @@
 /**
  * @brief The Telemetry message published in this example.
  */
-#define sampleazureiotMESSAGE                                 "Hello World : %d !"
+#define sampleazureiotMESSAGE   "{ \"deviceId\": \"%s\", \"buttonCount\": %u }"
 
 /**
  * @brief  The content type of the Telemetry message published in this example.
@@ -302,6 +305,7 @@ static uint32_t prvSetupNetworkCredentials( NetworkCredentials_t * pxNetworkCred
 }
 /*-----------------------------------------------------------*/
 
+
 /**
  * @brief Azure IoT demo task that gets started in the platform specific project.
  *  In this demo task, middleware API's are used to connect to Azure IoT Hub.
@@ -353,8 +357,8 @@ static void prvAzureDemoTask( void * pvParameters )
     #endif /* democonfigENABLE_DPS_SAMPLE */
 
     xNetworkContext.pParams = &xTlsTransportParams;
-
-    for( ; ; )
+    
+        for( ; ; )
     {
         if( xAzureSample_IsConnectedToInternet() )
         {
@@ -368,6 +372,20 @@ static void prvAzureDemoTask( void * pvParameters )
                                                              democonfigIOTHUB_PORT,
                                                              &xNetworkCredentials, &xNetworkContext );
             configASSERT( ulStatus == 0 );
+
+/*
+            if (gpio_get_level(button_pin) == 0){
+            //   ESP_LOGI(TAG_LED_TASK, "button clicked");
+                gpio_set_level(led_pin, 1);
+                vTaskDelay(pdMS_TO_TICKS(10));
+            } 
+            else{
+            gpio_set_level(led_pin, 0);
+        // ESP_LOGI(TAG_LED_TASK, "button not clicked");
+            vTaskDelay(pdMS_TO_TICKS(10));
+            }
+*/
+
 
             /* Fill in Transport Interface send and receive function pointers. */
             xTransport.pxNetworkContext = &xNetworkContext;
@@ -438,19 +456,24 @@ static void prvAzureDemoTask( void * pvParameters )
                                                         ( uint8_t * ) AZ_IOT_MESSAGE_PROPERTIES_CONTENT_ENCODING, sizeof( AZ_IOT_MESSAGE_PROPERTIES_CONTENT_ENCODING ) - 1,
                                                         ( uint8_t * ) sampleazureiotMESSAGE_CONTENT_ENCODING, sizeof( sampleazureiotMESSAGE_CONTENT_ENCODING ) - 1 );
             configASSERT( xResult == eAzureIoTSuccess );
+            LogInfo(("attempting to append properties \r\n"));
+            
+            char cnt_str[12];
+            int n = snprintf(cnt_str, sizeof cnt_str, "%lu", (unsigned long)g_button_count);
 
             /* How to send an user-defined custom property. */
-            xResult = AzureIoTMessage_PropertiesAppend( &xPropertyBag, ( uint8_t * ) "name", sizeof( "name" ) - 1,
-                                                        ( uint8_t * ) "value", sizeof( "value" ) - 1 );
+            xResult = AzureIoTMessage_PropertiesAppend( &xPropertyBag, ( uint8_t * ) "Clicks", sizeof( "Clicks" ) - 1,
+                                                        ( uint8_t * ) cnt_str, (uint32_t)n );
             configASSERT( xResult == eAzureIoTSuccess );
-
+            LogInfo(("appended properties \r\n"));
             /* Publish messages with QoS1, send and process Keep alive messages. */
             for( lPublishCount = 0;
                  lPublishCount < lMaxPublishCount && xAzureSample_IsConnectedToInternet();
                  lPublishCount++ )
             {
                 ulScratchBufferLength = snprintf( ( char * ) ucScratchBuffer, sizeof( ucScratchBuffer ),
-                                                  sampleazureiotMESSAGE, lPublishCount );
+                                                  sampleazureiotMESSAGE, (const char*)pucIotHubDeviceId,(unsigned int)g_button_count);
+                                                  
                 xResult = AzureIoTHubClient_SendTelemetry( &xAzureIoTHubClient,
                                                            ucScratchBuffer, ulScratchBufferLength,
                                                            &xPropertyBag, eAzureIoTHubMessageQoS1, NULL );
